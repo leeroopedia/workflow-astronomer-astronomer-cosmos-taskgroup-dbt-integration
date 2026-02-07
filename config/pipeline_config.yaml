@@ -1,0 +1,58 @@
+# Pipeline configuration for the TaskGroup dbt integration workflow.
+#
+# This file defines the DAG schedule, dbt project settings, profile
+# configuration, and TaskGroup definitions for the pipeline.
+
+dag:
+  dag_id: "taskgroup_dbt_pipeline"
+  schedule: "@daily"
+  start_date: "2024-01-01"
+  catchup: false
+  tags:
+    - "dbt"
+    - "cosmos"
+    - "taskgroup"
+
+dbt_project:
+  # Path to the dbt project root directory
+  # Override with the DBT_ROOT_PATH and DBT_PROJECT_NAME env vars
+  project_name: "jaffle_shop"
+
+profile:
+  profile_name: "default"
+  target_name: "dev"
+  # Airflow connection ID used for automatic profile mapping
+  conn_id: "example_conn"
+  profile_args:
+    schema: "public"
+
+execution:
+  # Execution mode: LOCAL, VIRTUALENV, KUBERNETES, DOCKER
+  mode: "local"
+  # Invocation mode: SUBPROCESS or DBT_RUNNER
+  invocation_mode: "subprocess"
+
+# Define one or more TaskGroups, each selecting a subset of the dbt project.
+# Each group becomes a collapsible TaskGroup in the Airflow UI.
+task_groups:
+  - group_id: "seeds"
+    select:
+      - "path:seeds/"
+    operator_args:
+      install_deps: true
+    default_args:
+      retries: 0
+
+  - group_id: "staging"
+    select:
+      - "path:models/staging"
+    enable_mock_profile: false
+    operator_args:
+      install_deps: true
+
+  - group_id: "marts"
+    select:
+      - "path:models/marts"
+    enable_mock_profile: false
+    operator_args:
+      install_deps: true
